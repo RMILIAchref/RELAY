@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── NextAuth v5 required models ────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  members       Member[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Agency {
+  id        String      @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String      @unique
+  plan      String      @default("free")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  // Email Settings
+  resendApiKey  String?     @map("resend_api_key")
+  smtpHost      String?     @map("smtp_host")
+  smtpPort      Int?        @map("smtp_port")
+  smtpUser      String?     @map("smtp_user")
+  smtpPassword  String?     @map("smtp_password")
+  smtpFromEmail String?     @map("smtp_from_email")
+
+  workspaces Workspace[]
+  members    Member[]
+
+  @@map("agencies")
+}
+
+model Workspace {
+  id           String   @id @default(uuid()) @db.Uuid
+  agencyId     String   @map("agency_id") @db.Uuid
+  name         String
+  slug         String
+  status       String   @default("active")
+  primaryColor String   @default("#2563EB") @map("primary_color")
+  logoUrl      String?  @map("logo_url")
+  faviconUrl   String?  @map("favicon_url")
+  customDomain String?  @unique @map("custom_domain")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  agency       Agency        @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  members      Member[]
+  clients      Client[]
+  projects     Project[]
+  deliverables Deliverable[]
+  documents    Document[]
+  activityLogs ActivityLog[]
+  messages     Message[]
+
+  @@unique([agencyId, slug])
+  @@map("workspaces")
+}
+
+model Member {
+  id          String    @id @default(uuid()) @db.Uuid
+  agencyId    String    @map("agency_id") @db.Uuid
+  workspaceId String?   @map("workspace_id") @db.Uuid
+  userId      String    @map("user_id")
+  role        String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  agency      Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("members")
+}
+
+model Client {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  email       String
+  name        String
+  company     String?
+  avatarUrl   String?   @map("avatar_url")
+  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@map("clients")
+}
+
+model Project {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  description String?
+  status      String    @default("in_progress")
+  startDate   DateTime? @map("start_date") @db.Date
+  dueDate     DateTime? @map("due_date") @db.Date
+  completion  Int?      @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliverables Deliverable[]
+
+  @@map("projects")
+}
+
+model Deliverable {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  title       String
+  type        String
+  status      String    @default("pending")
+  fileUrl     String?   @map("file_url")
+  linkUrl     String?   @map("link_url")
+  uploadedBy  String?   @map("uploaded_by")
+  approvedBy  String?   @map("approved_by")
+  approvedAt  DateTime? @map("approved_at") @db.Timestamptz
+  dueDate     DateTime? @map("due_date") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("deliverables")
+}
+
+model Document {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  title              String
+  category           String
+  fileUrl            String    @map("file_url")
+  requiresSignature  Boolean?  @default(false) @map("requires_signature")
+  signedAt           DateTime? @map("signed_at") @db.Timestamptz
+  signedBy           String?   @map("signed_by")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("documents")
+}
+
+model ActivityLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  actorId     String?   @map("actor_id")
+  actorType   String    @map("actor_type")
+  action      String
+  entityType  String?   @map("entity_type")
+  entityId    String?   @map("entity_id") @db.Uuid
+  metadata    Json?     @db.JsonB
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("activity_log")
+}
+
+model Message {
+  id            String    @id @default(uuid()) @db.Uuid
+  workspaceId   String    @map("workspace_id") @db.Uuid
+  content       String    @db.Text
+  authorId      String    @map("author_id")
+  authorName    String    @map("author_name")
+  authorType    String    @map("author_type") // 'member' | 'client'
+  isMeetingCard Boolean   @default(false) @map("is_meeting_card")
+  meetingUrl    String?   @map("meeting_url")
+  isRead        Boolean   @default(false) @map("is_read")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}

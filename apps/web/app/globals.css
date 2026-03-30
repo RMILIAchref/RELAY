@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+.dark {
+  --background: #020617; /* slate-950 */
+  --foreground: #f8fafc; /* slate-50 */
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* --- Dark Mode View Transitions --- */
+
+::view-transition-group(root) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.8, 0, 0.2, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Going to Dark Mode: Wipe from Right to Left */
+html.transition-to-dark::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+html.transition-to-dark::view-transition-new(root) {
+  animation: wipe-right-to-left 0.6s cubic-bezier(0.8, 0, 0.2, 1) forwards;
+  z-index: 2;
+}
+
+/* Going to Light Mode: Wipe from Left to Right */
+html.transition-to-light::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+html.transition-to-light::view-transition-new(root) {
+  animation: wipe-left-to-right 0.6s cubic-bezier(0.8, 0, 0.2, 1) forwards;
+  z-index: 2;
+}
+
+@keyframes wipe-right-to-left {
+  from {
+    clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+@keyframes wipe-left-to-right {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
